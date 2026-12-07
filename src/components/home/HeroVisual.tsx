@@ -520,7 +520,8 @@ export function HeroVisual() {
       const tmp = new THREE.Vector3();
       const clock = new THREE.Clock();
       const section = mount.closest("[data-hero-scroll]") as HTMLElement | null;
-      let reveal = 1;
+      let reveal = -1; // set from the scroll position on the first frame
+      let intro = 0; // fades the brain in once it's built, instead of popping
       const heroText = document.querySelector("[data-hero-text]") as HTMLElement | null;
       const loop = () => {
         const dt = Math.min(clock.getDelta(), 0.05);
@@ -536,7 +537,9 @@ export function HeroVisual() {
           const travel = section.offsetHeight - window.innerHeight;
           target = travel > 0 ? Math.min(1, Math.max(0, -section.getBoundingClientRect().top / (travel * 0.75))) : 1;
         }
-        reveal = reduce ? target : reveal + (target - reveal) * Math.min(1, dt * 6);
+        reveal = reduce || reveal < 0 ? target : reveal + (target - reveal) * Math.min(1, dt * 6);
+        intro = reduce ? 1 : Math.min(1, intro + dt / 0.9);
+        const introEase = intro * intro * (3 - 2 * intro);
         const ease = reveal * reveal * (3 - 2 * reveal);
         const desktop = window.innerWidth >= 1024;
         const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -545,15 +548,15 @@ export function HeroVisual() {
         if (desktop) {
           brain.position.x = ease * Math.min(halfW * 0.42, 2.2);
           brain.position.y = ease * 0.1;
-          brain.scale.setScalar(1.15 * (1 - 0.3 * ease));
-          mount.style.opacity = "1";
+          brain.scale.setScalar(1.15 * (1 - 0.3 * ease) * (0.94 + 0.06 * introEase));
+          mount.style.opacity = String(introEase);
         } else {
           // Phones: start faint, up and to the right behind the headline; end
           // centred above the panel at full strength while the text moves away.
           brain.position.x = (1 - ease) * halfW * 0.45;
           brain.position.y = (1 - ease) * halfH * 0.3 + ease * halfH * 0.18;
-          brain.scale.setScalar(1.15 * (0.95 + 0.1 * ease));
-          mount.style.opacity = String(0.5 + 0.5 * ease);
+          brain.scale.setScalar(1.15 * (0.95 + 0.1 * ease) * (0.94 + 0.06 * introEase));
+          mount.style.opacity = String((0.5 + 0.5 * ease) * introEase);
         }
         if (heroText) {
           if (desktop) {
@@ -567,7 +570,7 @@ export function HeroVisual() {
         }
         const lw = labelsWrapRef.current;
         if (lw) {
-          const o = Math.max(0, (ease - 0.55) / 0.45);
+          const o = Math.max(0, (ease - 0.55) / 0.45) * introEase;
           lw.style.opacity = String(o);
           lw.style.visibility = o < 0.02 ? "hidden" : "visible";
         }
@@ -644,6 +647,13 @@ export function HeroVisual() {
 
         brain.updateMatrixWorld();
         const boxes: { x0: number; x1: number; below: boolean }[] = [];
+        // Space the labels may use: below the top of the stage, above the
+        // service panel (when it is showing), inside the screen edges.
+        const mountRect = mount.getBoundingClientRect();
+        const pnRect = panelRef.current?.getBoundingClientRect();
+        const panelShowing = !!pnRect && Number(panelRef.current?.style.opacity || "1") > 0.05;
+        const bottomLimit = panelShowing ? pnRect!.top - mountRect.top - 10 : vh - 8;
+        const topLimit = Math.max(8, 8 - mountRect.top + (window.innerWidth >= 768 ? 81 : 65));
         anchors.forEach((a, i) => {
           const el = labelRefs.current[i];
           if (!el) return;
@@ -653,7 +663,8 @@ export function HeroVisual() {
           el.style.opacity = String(depthFade);
           tmp.project(camera);
           const lx = ((tmp.x + 1) / 2) * vw;
-          el.style.transform = `translate(${lx}px, ${((1 - tmp.y) / 2) * vh}px)`;
+          const ly = ((1 - tmp.y) / 2) * vh;
+          el.style.transform = `translate(${lx}px, ${ly}px)`;
           const btn = el.children[1] as HTMLElement | undefined;
           if (!btn) return;
           // flip sides if the label would run off the page
@@ -671,9 +682,23 @@ export function HeroVisual() {
             const o = boxes[0];
             if (x0 < o.x1 + 6 && x0 + bw > o.x0 - 6) below = true;
           }
-          btn.style.top = below ? "10px" : "";
-          btn.style.bottom = below ? "" : "10px";
-          boxes[i] = { x0: dir === "right" ? lx + 10 : lx - 10 - bw, x1: dir === "right" ? lx + 10 + bw : lx - 10, below };
+          // Keep the whole box inside the free space: try the other side of
+          // the dot first, then slide it so it never covers the panel text.
+          const bh = btn.offsetHeight;
+          if (below && ly + 10 + bh > bottomLimit && ly - 10 - bh >= topLimit) below = false;
+          if (!below && ly - 10 - bh < topLimit && ly + 10 + bh <= bottomLimit) below = true;
+          let boxTop = below ? ly + 10 : ly - 10 - bh;
+          boxTop = Math.max(topLimit, Math.min(boxTop, bottomLimit - bh));
+          btn.style.top = `${boxTop - ly}px`;
+          btn.style.bottom = "";
+          // and inside the screen horizontally
+          let x0 = dir === "right" ? lx + 10 : lx - 10 - bw;
+          const minX = (window.innerWidth >= 1024 ? Math.max(8, textRight) : 8) - mountLeft;
+          const maxX = window.innerWidth - 8 - bw - mountLeft;
+          x0 = Math.max(minX, Math.min(x0, maxX));
+          btn.style.left = `${x0 - lx}px`;
+          btn.style.right = "";
+          boxes[i] = { x0, x1: x0 + bw, below };
         });
 
         renderer.render(scene, camera);
@@ -738,10 +763,11 @@ export function HeroVisual() {
         <div
           ref={mountRef}
           className="absolute inset-0"
+          style={{ opacity: 0 }}
           role="img"
           aria-label="Interactive 3D brain. Different regions light up for research and strategy, AI solutions, and AI visibility."
         />
-        <div ref={labelsWrapRef} className="pointer-events-none absolute inset-0">
+        <div ref={labelsWrapRef} className="pointer-events-none absolute inset-0" style={{ opacity: 0, visibility: "hidden" }}>
           {practices.map((pr, i) => {
             const on = i === state || state === 3;
             const open = i === state;
@@ -752,6 +778,7 @@ export function HeroVisual() {
                   labelRefs.current[i] = el;
                 }}
                 className="absolute left-0 top-0 will-change-transform transition-opacity duration-500"
+                style={{ zIndex: open ? 2 : 1 }}
               >
                 <span
                   className={`absolute -translate-x-1/2 -translate-y-1/2 block w-2 h-2 rounded-full ring-4 transition-colors ${

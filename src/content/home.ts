@@ -4,7 +4,7 @@
 export const hero = {
   lines: ["Understand your customers.", "Get real value from AI.", "Shape what AI says about you."],
   subline:
-    "Research Mind is a research, strategy, and AI consulting firm. We run customer research and strategy projects, help teams adopt AI, and shape what ChatGPT and other AI assistants say about your brand.",
+    "Research Mind is a research, strategy, and AI consultancy. We run customer research and strategy projects, help teams adopt AI, and shape what ChatGPT and other AI assistants say about your brand.",
   proof: "Founded in 2020. Projects for dozens of organizations across the US, UK, and EU.",
   primaryCta: { label: "Get in touch", href: "/contact" },
   secondaryCta: { label: "See our services", href: "/services" },

@@ -4,7 +4,7 @@ export const team = [
     role: "Founder & CEO | Researcher & AI Consultant",
     photo: "/images/tanaz.webp",
     linkedin: "https://www.linkedin.com/in/tanaz-molapour-ph-d-39373b15/",
-    bio: "Tanaz founded Research Mind in 2020. She trained in psychology and neuroscience at Karolinska Institutet and Caltech, and leads the firm’s research and strategy work, AI solutions consulting, and AI visibility work. She has run projects for dozens of organizations across the US, UK, and EU.",
+    bio: "Tanaz founded Research Mind in 2020. She trained in psychology and neuroscience at Karolinska Institutet and Caltech. She leads the company’s research and strategy, AI solutions, and AI narrative and visibility work. She has run projects for dozens of organizations across the US, UK, and EU.",
   },
   {
     name: "Chris Berger, Ph.D.",
